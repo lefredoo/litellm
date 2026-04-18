@@ -1,12 +1,7 @@
-# Base image for building
+# =========================
+# BUILD STAGE
+# =========================
 ARG LITELLM_BUILD_IMAGE=cgr.dev/chainguard/wolfi-base
-
-# Runtime image
-ARG LITELLM_RUNTIME_IMAGE=cgr.dev/chainguard/wolfi-base
-
-# =========================
-# BUILDER STAGE
-# =========================
 FROM $LITELLM_BUILD_IMAGE AS builder
 
 WORKDIR /app
@@ -34,22 +29,15 @@ RUN pip install PyJWT==2.12.0 --no-cache-dir
 # =========================
 # RUNTIME STAGE
 # =========================
+ARG LITELLM_RUNTIME_IMAGE=cgr.dev/chainguard/wolfi-base
 FROM $LITELLM_RUNTIME_IMAGE AS runtime
 
 USER root
 
 RUN apk add --no-cache \
-    bash \
-    openssl \
-    tzdata \
-    nodejs \
-    npm \
-    python3 \
-    py3-pip \
-    libsndfile \
-    curl && \
-    npm install -g npm@latest tar@7.5.11 glob@11.1.0 @isaacs/brace-expansion@5.0.1 minimatch@10.2.4 diff@8.0.3 && \
-    npm cache clean --force
+    bash openssl tzdata nodejs npm python3 py3-pip libsndfile curl
+
+RUN npm install -g npm@latest tar@7.5.11 glob@11.1.0 @isaacs/brace-expansion@5.0.1 minimatch@10.2.4 diff@8.0.3
 
 WORKDIR /app
 
@@ -63,22 +51,13 @@ RUN pip install *.whl /wheels/* --no-index --find-links=/wheels/ && \
 
 
 # =========================
-# CLOUD RUN FIX (IMPORTANT)
+# NORTHFLANK CONFIG
 # =========================
 
-# Cloud Run injecte PORT dynamiquement
 ENV PORT=8080
 
 EXPOSE 8080
 
-# IMPORTANT: bind sur 0.0.0.0 + port dynamique
+# IMPORTANT: Northflank (comme la plupart des PaaS) attend 0.0.0.0
 ENTRYPOINT ["sh", "-c"]
-
 CMD ["litellm --host 0.0.0.0 --port $PORT"]
-
-
-# =========================
-# HARDENING / CLEANUP
-# =========================
-
-RUN find /usr/lib -type f -path "*/tornado/test/*" -delete || true
